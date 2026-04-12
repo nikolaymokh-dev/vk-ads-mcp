@@ -15,6 +15,10 @@ from vk_ads_mcp import server as server_module
 def _env(monkeypatch):
     monkeypatch.setenv("VK_ADS_ACCESS_TOKEN", "test-token")
     monkeypatch.setenv("VK_ADS_BASE_URL", "https://ads.vk.com")
+    # Clear real creds that may leak in from developer's local .env
+    monkeypatch.delenv("VK_ADS_CLIENT_ID", raising=False)
+    monkeypatch.delenv("VK_ADS_CLIENT_SECRET", raising=False)
+    monkeypatch.delenv("VK_ADS_AGENCY_CLIENT_NAME", raising=False)
     # Reset module-level client so each test builds one from current env.
     server_module._client = None
     server_module._config = None

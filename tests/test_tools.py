@@ -208,7 +208,166 @@ async def test_upload_image_local_file(mock_api, tmp_path):
     assert b'filename="pic.png"' in body
 
 
+# --- Phase 3+ tools -----------------------------------------------------------
+
+
+async def test_upload_video_local(mock_api, tmp_path):
+    v = tmp_path / "clip.mp4"
+    v.write_bytes(b"fake-mp4")
+    route = mock_api.post("/api/v2/content/video.json").respond(
+        200, json={"id": 9, "url": "https://cdn/v.mp4"}
+    )
+    r = await _call("upload_video", source_path_or_url=str(v))
+    assert r["id"] == 9
+    assert b"fake-mp4" in route.calls.last.request.content
+
+
+async def test_delete_campaign(mock_api):
+    route = mock_api.post("/api/v2/campaigns/10.json").respond(200, json={"id": 10})
+    await _call("delete_campaign", campaign_id=10)
+    assert json.loads(route.calls.last.request.content) == {"status": "deleted"}
+
+
+async def test_delete_ad_group(mock_api):
+    route = mock_api.post("/api/v2/ad_groups/11.json").respond(200, json={})
+    await _call("delete_ad_group", ad_group_id=11)
+    assert json.loads(route.calls.last.request.content) == {"status": "deleted"}
+
+
+async def test_delete_banner(mock_api):
+    route = mock_api.post("/api/v2/banners/12.json").respond(200, json={})
+    await _call("delete_banner", banner_id=12)
+    assert json.loads(route.calls.last.request.content) == {"status": "deleted"}
+
+
+async def test_list_users_lists(mock_api):
+    mock_api.get("/api/v2/remarketing/users_lists.json").respond(200, json=[])
+    r = await _call("list_users_lists")
+    assert r == []
+
+
+async def test_create_users_list(mock_api):
+    route = mock_api.post("/api/v2/remarketing/users_lists.json").respond(
+        200, json={"id": 3}
+    )
+    await _call("create_users_list", payload={"name": "A", "type": "email"})
+    body = json.loads(route.calls.last.request.content)
+    assert body["type"] == "email"
+
+
+async def test_upload_users_list_items(mock_api):
+    route = mock_api.post("/api/v2/remarketing/users_lists/5/items.json").respond(
+        200, json={"added": 2}
+    )
+    await _call(
+        "upload_users_list_items",
+        users_list_id=5,
+        items=["hash1", "hash2"],
+    )
+    body = json.loads(route.calls.last.request.content)
+    assert body == {"items": ["hash1", "hash2"]}
+
+
+async def test_delete_users_list(mock_api):
+    mock_api.delete("/api/v2/remarketing/users_lists/7.json").respond(200, json={})
+    r = await _call("delete_users_list", users_list_id=7)
+    assert r == {}
+
+
+async def test_create_remarketing_pixel(mock_api):
+    mock_api.post("/api/v2/remarketing/counters.json").respond(200, json={"id": 1})
+    r = await _call("create_remarketing_pixel", payload={"name": "px"})
+    assert r == {"id": 1}
+
+
+async def test_delete_remarketing_pixel(mock_api):
+    mock_api.delete("/api/v2/remarketing/counters/9.json").respond(200, json={})
+    r = await _call("delete_remarketing_pixel", pixel_id=9)
+    assert r == {}
+
+
+async def test_get_lookalike(mock_api):
+    mock_api.get("/api/v2/remarketing/lookalike/8.json").respond(
+        200, json={"id": 8, "status": "ready"}
+    )
+    r = await _call("get_lookalike", lookalike_id=8)
+    assert r["status"] == "ready"
+
+
+async def test_feeds_crud(mock_api):
+    mock_api.get("/api/v2/feeds.json").respond(200, json=[])
+    mock_api.post("/api/v2/feeds.json").respond(200, json={"id": 1})
+    mock_api.post("/api/v2/feeds/1.json").respond(200, json={"id": 1})
+    mock_api.delete("/api/v2/feeds/1.json").respond(200, json={})
+    assert await _call("list_feeds") == []
+    assert (await _call("create_feed", payload={"name": "F"}))["id"] == 1
+    assert (await _call("update_feed", feed_id=1, payload={"name": "F2"}))["id"] == 1
+    assert await _call("delete_feed", feed_id=1) == {}
+
+
+async def test_list_agency_clients(mock_api):
+    route = mock_api.get("/api/v2/agency/clients.json").respond(200, json=[])
+    await _call("list_agency_clients", limit=10)
+    assert "limit=10" in str(route.calls.last.request.url)
+
+
+async def test_create_agency_client(mock_api):
+    mock_api.post("/api/v2/agency/clients.json").respond(200, json={"id": 100})
+    r = await _call("create_agency_client", payload={"user": {"client_name": "x"}})
+    assert r["id"] == 100
+
+
+async def test_get_account_info(mock_api):
+    mock_api.get("/api/v2/user.json").respond(200, json={"id": 42, "balance": "100"})
+    r = await _call("get_account_info")
+    assert r["balance"] == "100"
+
+
+async def test_create_and_get_async_report(mock_api):
+    mock_api.post("/api/v2/statistics/reports.json").respond(
+        200, json={"id": 1, "status": "pending"}
+    )
+    mock_api.get("/api/v2/statistics/reports/1.json").respond(
+        200, json={"id": 1, "status": "done", "url": "https://x/r.csv"}
+    )
+    created = await _call(
+        "create_async_report",
+        payload={
+            "entity": "campaigns",
+            "date_from": "2026-04-01",
+            "date_to": "2026-04-10",
+        },
+    )
+    assert created["status"] == "pending"
+    got = await _call("get_async_report", report_id=1)
+    assert got["url"].endswith(".csv")
+
+
+async def test_get_statistics_breakdown(mock_api):
+    route = mock_api.get("/api/v2/statistics/campaigns/region.json").respond(
+        200, json={"items": []}
+    )
+    await _call(
+        "get_statistics_breakdown",
+        entity="campaigns",
+        ids="1",
+        date_from="2026-04-01",
+        date_to="2026-04-10",
+        group_by="region",
+    )
+    url = str(route.calls.last.request.url)
+    assert "id=1" in url
+    assert "date_from=2026-04-01" in url
+
+
+async def test_get_dictionary(mock_api):
+    route = mock_api.get("/api/v2/interests.json").respond(200, json=[{"id": 1}])
+    r = await _call("get_dictionary", name="interests", params={"limit": 5})
+    assert r == [{"id": 1}]
+    assert "limit=5" in str(route.calls.last.request.url)
+
+
 async def test_total_tool_count():
     """Guardrail: ensure we have exactly the expected number of tools."""
     tools = [t.name for t in srv.mcp._tool_manager.list_tools()]
-    assert len(tools) == 27, f"Expected 27 tools, got {len(tools)}: {tools}"
+    assert len(tools) == 49, f"Expected 49 tools, got {len(tools)}: {tools}"

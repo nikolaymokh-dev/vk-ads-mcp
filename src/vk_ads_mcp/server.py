@@ -480,6 +480,329 @@ async def create_lookalike(payload: dict[str, Any]) -> dict[str, Any]:
         return _wrap_error(e)
 
 
+# --- Content: video upload ----------------------------------------------------
+
+
+@mcp.tool()
+async def upload_video(source_path_or_url: str) -> dict[str, Any]:
+    """Upload a video to VK Ads content storage (file path or public URL)."""
+    import pathlib
+
+    import httpx
+
+    try:
+        client = _get_client()
+        token = await client._ensure_token()
+        if source_path_or_url.startswith(("http://", "https://")):
+            async with httpx.AsyncClient(timeout=client._config.request_timeout) as h:
+                r = await h.get(source_path_or_url)
+                r.raise_for_status()
+                content = r.content
+                filename = source_path_or_url.rsplit("/", 1)[-1] or "video.mp4"
+        else:
+            p = pathlib.Path(source_path_or_url).expanduser()
+            content = p.read_bytes()
+            filename = p.name
+        async with httpx.AsyncClient(
+            base_url=client._config.base_url,
+            timeout=client._config.request_timeout,
+        ) as h:
+            r = await h.post(
+                "/api/v2/content/video.json",
+                headers={"Authorization": f"Bearer {token}"},
+                files={"file": (filename, content)},
+            )
+            if r.status_code >= 400:
+                return {"error": True, "status": r.status_code, "detail": r.text}
+            return r.json()
+    except Exception as e:
+        return {"error": True, "detail": str(e)}
+
+
+# --- Delete operations --------------------------------------------------------
+
+
+@mcp.tool()
+async def delete_campaign(campaign_id: int) -> dict[str, Any]:
+    """Soft-delete a campaign (marks status=deleted)."""
+    try:
+        return await _get_client().post(
+            f"/api/v2/campaigns/{campaign_id}.json", body={"status": "deleted"}
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def delete_ad_group(ad_group_id: int) -> dict[str, Any]:
+    """Soft-delete an ad group."""
+    try:
+        return await _get_client().post(
+            f"/api/v2/ad_groups/{ad_group_id}.json", body={"status": "deleted"}
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def delete_banner(banner_id: int) -> dict[str, Any]:
+    """Soft-delete a banner."""
+    try:
+        return await _get_client().post(
+            f"/api/v2/banners/{banner_id}.json", body={"status": "deleted"}
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+# --- Custom audiences (users lists — phone/email hashes) ---------------------
+
+
+@mcp.tool()
+async def list_users_lists(limit: int = 50, offset: int = 0) -> dict[str, Any]:
+    """List custom-audience users lists (uploaded phone/email hash segments)."""
+    try:
+        return await _get_client().get(
+            "/api/v2/remarketing/users_lists.json", limit=limit, offset=offset
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def create_users_list(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create a users-list audience.
+
+    `payload` typically: `{"name": "...", "type": "email"|"phone"|"idfa"|"gaid"}`.
+    After creation, upload items via `upload_users_list_items`.
+    """
+    try:
+        return await _get_client().post(
+            "/api/v2/remarketing/users_lists.json", body=payload
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def upload_users_list_items(
+    users_list_id: int, items: list[str]
+) -> dict[str, Any]:
+    """Append hashed identifiers (emails/phones) to a users list."""
+    try:
+        return await _get_client().post(
+            f"/api/v2/remarketing/users_lists/{users_list_id}/items.json",
+            body={"items": items},
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def delete_users_list(users_list_id: int) -> dict[str, Any]:
+    """Delete a users list."""
+    try:
+        return await _get_client().delete(
+            f"/api/v2/remarketing/users_lists/{users_list_id}.json"
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+# --- Remarketing pixels (extended) -------------------------------------------
+
+
+@mcp.tool()
+async def create_remarketing_pixel(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create a remarketing pixel (tracking counter)."""
+    try:
+        return await _get_client().post(
+            "/api/v2/remarketing/counters.json", body=payload
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def delete_remarketing_pixel(pixel_id: int) -> dict[str, Any]:
+    """Delete a remarketing pixel."""
+    try:
+        return await _get_client().delete(
+            f"/api/v2/remarketing/counters/{pixel_id}.json"
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def get_lookalike(lookalike_id: int) -> dict[str, Any]:
+    """Get a lookalike audience (incl. processing status)."""
+    try:
+        return await _get_client().get(
+            f"/api/v2/remarketing/lookalike/{lookalike_id}.json"
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+# --- Product feeds (dynamic ads) ---------------------------------------------
+
+
+@mcp.tool()
+async def list_feeds(limit: int = 50, offset: int = 0) -> dict[str, Any]:
+    """List product feeds for dynamic/shopping ads."""
+    try:
+        return await _get_client().get(
+            "/api/v2/feeds.json", limit=limit, offset=offset
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def create_feed(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create a product feed. `payload`: name, url, update_interval, business_type."""
+    try:
+        return await _get_client().post("/api/v2/feeds.json", body=payload)
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def update_feed(feed_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+    """Update a product feed."""
+    try:
+        return await _get_client().post(
+            f"/api/v2/feeds/{feed_id}.json", body=payload
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def delete_feed(feed_id: int) -> dict[str, Any]:
+    """Delete a product feed."""
+    try:
+        return await _get_client().delete(f"/api/v2/feeds/{feed_id}.json")
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+# --- Agency workflows ---------------------------------------------------------
+
+
+@mcp.tool()
+async def list_agency_clients(limit: int = 50, offset: int = 0) -> dict[str, Any]:
+    """List clients managed under an agency account."""
+    try:
+        return await _get_client().get(
+            "/api/v2/agency/clients.json", limit=limit, offset=offset
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def create_agency_client(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create a new client under the agency."""
+    try:
+        return await _get_client().post("/api/v2/agency/clients.json", body=payload)
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+# --- Account / budget ---------------------------------------------------------
+
+
+@mcp.tool()
+async def get_account_info() -> dict[str, Any]:
+    """Get current account info (including balance/budget fields)."""
+    try:
+        return await _get_client().get("/api/v2/user.json")
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+# --- Async reports (long-range exports) --------------------------------------
+
+
+@mcp.tool()
+async def create_async_report(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create an async statistics report job.
+
+    `payload`: entity, id, date_from, date_to, metrics, group_by, etc.
+    Returns `{id, status}`. Poll with `get_async_report`.
+    """
+    try:
+        return await _get_client().post("/api/v2/statistics/reports.json", body=payload)
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def get_async_report(report_id: int) -> dict[str, Any]:
+    """Get async report status or download link when ready."""
+    try:
+        return await _get_client().get(
+            f"/api/v2/statistics/reports/{report_id}.json"
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+# --- Breakdown statistics -----------------------------------------------------
+
+
+@mcp.tool()
+async def get_statistics_breakdown(
+    entity: str,
+    ids: str,
+    date_from: str,
+    date_to: str,
+    group_by: str,
+    metrics: str | None = None,
+) -> dict[str, Any]:
+    """Statistics sliced by a dimension.
+
+    Args:
+        entity: `campaigns` | `ad_groups` | `banners`.
+        ids: comma-separated IDs.
+        group_by: one of `age`, `gender`, `region`, `placement`, `os`, `device_type`.
+        metrics: metric group.
+    """
+    try:
+        return await _get_client().get(
+            f"/api/v2/statistics/{entity}/{group_by}.json",
+            id=ids,
+            date_from=date_from,
+            date_to=date_to,
+            metrics=metrics,
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+# --- Generic dictionary access -----------------------------------------------
+
+
+@mcp.tool()
+async def get_dictionary(
+    name: str, params: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Fetch an arbitrary VK Ads dictionary.
+
+    Examples:
+      - `name="interests"` → `/api/v2/interests.json`
+      - `name="browsers"` → `/api/v2/browsers.json`
+      - `name="currencies"` → `/api/v2/currencies.json`
+      - `name="sectors"` → `/api/v2/sectors.json`
+    """
+    try:
+        return await _get_client().get(f"/api/v2/{name}.json", **(params or {}))
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
 # --- Entry point --------------------------------------------------------------
 
 

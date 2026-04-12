@@ -4,18 +4,25 @@ MCP (Model Context Protocol) server for **VK Ads** (ads.vk.com / myTarget API v2
 
 Manage campaigns, ad groups, banners and fetch statistics directly from Claude Desktop, Claude Code, Cursor, or any MCP-compatible client.
 
-> **Status:** v0.1 — MVP. ~17 tools covering campaigns, ad groups, banners, statistics, dictionaries. Full scope is tracked in [`docs/PLAN.md`](docs/PLAN.md).
+> **Status:** v0.3-dev — **49 tools** covering campaigns, ad groups, banners, statistics (daily / summary / breakdown / async reports), content upload (image / video), remarketing (groups / pixels / users lists / lookalikes), product feeds, agency client management, account info, arbitrary dictionary access. 49 tests passing. Roadmap in [`docs/PLAN.md`](docs/PLAN.md).
 
 ---
 
-## Features (MVP)
+## Features (49 tools)
 
-- `auth_check` — verify token / reachability
-- **Campaigns** — `list_campaigns`, `get_campaign`, `create_campaign`, `update_campaign`, `set_campaign_status`
-- **Ad groups** — `list_ad_groups`, `get_ad_group`, `update_ad_group`
-- **Banners** — `list_banners`, `get_banner`, `update_banner`
-- **Statistics** — `get_statistics_day`, `get_statistics_summary`
-- **Dictionaries** — `list_remarketing_groups`, `list_packages`, `search_regions`
+- **Auth / account** — `auth_check`, `get_account_info`
+- **Campaigns** — list / get / create / update / set_status / delete
+- **Ad groups** — list / get / create / update / delete
+- **Banners** — list / get / create / update / moderate / delete
+- **Content** — `upload_image`, `upload_video`, `list_content`
+- **Statistics** — `get_statistics_day`, `get_statistics_summary`, `get_statistics_breakdown` (by age/gender/region/placement/os/device_type), `create_async_report`, `get_async_report`
+- **Remarketing groups** — list / create / update / delete
+- **Pixels** — `list_remarketing_pixels`, `create_remarketing_pixel`, `delete_remarketing_pixel`
+- **Custom audiences** (hashed emails/phones) — `list_users_lists`, `create_users_list`, `upload_users_list_items`, `delete_users_list`
+- **Lookalikes** — `create_lookalike`, `get_lookalike`
+- **Product feeds** (dynamic ads) — list / create / update / delete
+- **Agency** — `list_agency_clients`, `create_agency_client`
+- **Dictionaries** — `list_packages`, `search_regions`, `get_dictionary` (generic)
 
 ---
 
