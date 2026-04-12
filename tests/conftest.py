@@ -1,0 +1,37 @@
+"""Pytest fixtures. Each test gets a fresh server module state + mocked HTTP."""
+
+from __future__ import annotations
+
+import importlib
+import os
+
+import pytest
+import respx
+
+from vk_ads_mcp import server as server_module
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch):
+    monkeypatch.setenv("VK_ADS_ACCESS_TOKEN", "test-token")
+    monkeypatch.setenv("VK_ADS_BASE_URL", "https://ads.vk.com")
+    # Reset module-level client so each test builds one from current env.
+    server_module._client = None
+    server_module._config = None
+    yield
+    server_module._client = None
+    server_module._config = None
+
+
+@pytest.fixture
+def mock_api():
+    """respx mock bound to VK Ads base URL."""
+    with respx.mock(base_url="https://ads.vk.com", assert_all_called=False) as r:
+        yield r
+
+
+@pytest.fixture
+def srv():
+    """Server module (reimported clean)."""
+    importlib.reload(server_module)
+    return server_module

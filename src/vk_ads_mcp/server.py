@@ -313,6 +313,173 @@ async def search_regions(query: str, limit: int = 20) -> dict[str, Any]:
         return _wrap_error(e)
 
 
+# --- Creatives / content ------------------------------------------------------
+
+
+@mcp.tool()
+async def upload_image(source_path_or_url: str) -> dict[str, Any]:
+    """Upload a static image to VK Ads content storage.
+
+    `source_path_or_url` is a local file path OR a public URL. Returns the
+    content object (id, url, dimensions) to reference from a banner.
+    """
+    import pathlib
+
+    import httpx
+
+    try:
+        client = _get_client()
+        token = await client._ensure_token()
+        if source_path_or_url.startswith(("http://", "https://")):
+            async with httpx.AsyncClient(timeout=client._config.request_timeout) as h:
+                r = await h.get(source_path_or_url)
+                r.raise_for_status()
+                content = r.content
+                filename = source_path_or_url.rsplit("/", 1)[-1] or "image"
+        else:
+            p = pathlib.Path(source_path_or_url).expanduser()
+            content = p.read_bytes()
+            filename = p.name
+        async with httpx.AsyncClient(
+            base_url=client._config.base_url,
+            timeout=client._config.request_timeout,
+        ) as h:
+            r = await h.post(
+                "/api/v2/content/static.json",
+                headers={"Authorization": f"Bearer {token}"},
+                files={"file": (filename, content)},
+            )
+            if r.status_code >= 400:
+                return {"error": True, "status": r.status_code, "detail": r.text}
+            return r.json()
+    except VKAdsError as e:
+        return _wrap_error(e)
+    except Exception as e:  # file / network errors
+        return {"error": True, "detail": str(e)}
+
+
+@mcp.tool()
+async def list_content(
+    content_type: str = "static", limit: int = 50, offset: int = 0
+) -> dict[str, Any]:
+    """List uploaded content.
+
+    Args:
+        content_type: one of `static`, `video`, `html5`.
+        limit, offset: pagination.
+    """
+    try:
+        return await _get_client().get(
+            f"/api/v2/content/{content_type}.json", limit=limit, offset=offset
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def create_banner(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create a new banner (ad).
+
+    `payload` must include `ad_group_id`, `urls`, `textblocks`, and content
+    references (e.g. `content.image_id`). See VK Ads Banner schema.
+    """
+    try:
+        return await _get_client().post("/api/v2/banners.json", body=payload)
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def moderate_banner(banner_id: int) -> dict[str, Any]:
+    """Submit a banner for moderation."""
+    try:
+        return await _get_client().post(
+            f"/api/v2/banners/{banner_id}/moderate.json"
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def create_ad_group(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create a new ad group.
+
+    `payload` must include `campaign_id`, `name`, `targetings`, bid settings.
+    """
+    try:
+        return await _get_client().post("/api/v2/ad_groups.json", body=payload)
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+# --- Remarketing / audiences --------------------------------------------------
+
+
+@mcp.tool()
+async def create_remarketing_group(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create a remarketing audience group.
+
+    `payload`: name, type (`positive`/`negative`), rules, ttl, etc.
+    """
+    try:
+        return await _get_client().post(
+            "/api/v2/remarketing/groups.json", body=payload
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def update_remarketing_group(
+    group_id: int, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Update a remarketing group."""
+    try:
+        return await _get_client().post(
+            f"/api/v2/remarketing/groups/{group_id}.json", body=payload
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def delete_remarketing_group(group_id: int) -> dict[str, Any]:
+    """Delete a remarketing group (marks as deleted)."""
+    try:
+        return await _get_client().delete(
+            f"/api/v2/remarketing/groups/{group_id}.json"
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def list_remarketing_pixels(
+    limit: int = 50, offset: int = 0
+) -> dict[str, Any]:
+    """List remarketing pixels (tracking tags)."""
+    try:
+        return await _get_client().get(
+            "/api/v2/remarketing/counters.json", limit=limit, offset=offset
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def create_lookalike(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create a lookalike audience from a source segment.
+
+    `payload`: name, source_id (users_list/pixel/segment), source_type, radius.
+    """
+    try:
+        return await _get_client().post(
+            "/api/v2/remarketing/lookalike.json", body=payload
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
 # --- Entry point --------------------------------------------------------------
 
 
