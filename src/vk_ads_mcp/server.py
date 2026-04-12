@@ -803,6 +803,122 @@ async def get_dictionary(
         return _wrap_error(e)
 
 
+# --- Ad plans (TOP-LEVEL entity in new VK Ads UI "Кампания") -----------------
+# NOTE: VK Ads terminology vs API legacy myTarget:
+#   UI "Кампания"           = API `ad_plan`   (this section)
+#   UI "Группа объявлений"  = API `campaign`  (section above)
+#   UI "Объявление"         = API `banner`
+# Without an `ad_plan_id`, a campaign is orphan and WILL NOT appear in the
+# new kabinet UI (ads.vk.com) even though it exists via API.
+
+
+@mcp.tool()
+async def list_ad_plans(
+    limit: int = 50, offset: int = 0, fields: str | None = None
+) -> dict[str, Any]:
+    """List ad plans (top-level entity visible as "Кампания" in VK Ads UI)."""
+    try:
+        return await _get_client().get(
+            "/api/v2/ad_plans.json", limit=limit, offset=offset, fields=fields
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def get_ad_plan(ad_plan_id: int, fields: str | None = None) -> dict[str, Any]:
+    """Get a single ad plan by ID."""
+    try:
+        return await _get_client().get(
+            f"/api/v2/ad_plans/{ad_plan_id}.json", fields=fields
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def create_ad_plan(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create an ad plan. Required: `name`. Optional: `event_limit`,
+    `uniq_shows_limit`, `uniq_shows_period`, `date_start`, `date_end`.
+
+    Campaigns can then be linked via `ad_plan_id` on create/update.
+    """
+    try:
+        return await _get_client().post("/api/v2/ad_plans.json", body=payload)
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def update_ad_plan(
+    ad_plan_id: int, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Update an ad plan."""
+    try:
+        return await _get_client().post(
+            f"/api/v2/ad_plans/{ad_plan_id}.json", body=payload
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+@mcp.tool()
+async def delete_ad_plan(ad_plan_id: int) -> dict[str, Any]:
+    """Soft-delete an ad plan."""
+    try:
+        return await _get_client().post(
+            f"/api/v2/ad_plans/{ad_plan_id}.json", body={"status": "deleted"}
+        )
+    except VKAdsError as e:
+        return _wrap_error(e)
+
+
+# --- OAuth token management (diagnostics) ------------------------------------
+
+
+@mcp.tool()
+async def revoke_token() -> dict[str, Any]:
+    """Revoke an active OAuth token for this client_id.
+
+    Useful when hitting `token_limit_exceeded` (VK allows ≤5 active tokens
+    per client_id + user). Requires VK_ADS_CLIENT_ID + VK_ADS_CLIENT_SECRET.
+    Invalidates the local cache too.
+    """
+    import httpx
+
+    from .client import _token_cache_path
+
+    client = _get_client()
+    cfg = client._config
+    if not cfg.has_client_credentials:
+        return {
+            "error": True,
+            "detail": "VK_ADS_CLIENT_ID + VK_ADS_CLIENT_SECRET required to revoke.",
+        }
+    data = {
+        "client_id": cfg.client_id,
+        "client_secret": cfg.client_secret,
+        "grant_type": "client_credentials",
+    }
+    try:
+        async with httpx.AsyncClient(
+            base_url=cfg.base_url, timeout=cfg.request_timeout
+        ) as h:
+            r = await h.post("/api/v2/oauth2/token/delete.json", data=data)
+        # Drop local caches regardless
+        client._token = None
+        client._token_expires_at = None
+        cache = _token_cache_path(cfg.client_id, cfg.base_url)
+        if cache.exists():
+            try:
+                cache.unlink()
+            except OSError:
+                pass
+        return {"ok": r.status_code in (200, 204), "status": r.status_code}
+    except Exception as e:
+        return {"error": True, "detail": str(e)}
+
+
 # --- Entry point --------------------------------------------------------------
 
 

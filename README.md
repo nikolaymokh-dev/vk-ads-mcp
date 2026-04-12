@@ -4,7 +4,19 @@ MCP (Model Context Protocol) server for **VK Ads** (ads.vk.com / myTarget API v2
 
 Manage campaigns, ad groups, banners and fetch statistics directly from Claude Desktop, Claude Code, Cursor, or any MCP-compatible client.
 
-> **Status:** v0.3-dev — **49 tools** covering campaigns, ad groups, banners, statistics (daily / summary / breakdown / async reports), content upload (image / video), remarketing (groups / pixels / users lists / lookalikes), product feeds, agency client management, account info, arbitrary dictionary access. 49 tests passing. Roadmap in [`docs/PLAN.md`](docs/PLAN.md).
+> **Status:** v0.4-dev — **55 tools**, 56 tests. Covers ad plans (UI top-level), campaigns, ad groups, banners, content upload, statistics (daily / summary / breakdown / async), remarketing (groups / pixels / users lists / lookalikes), product feeds, agency, token management (revoke + on-disk cache). Verified live against a real account. Roadmap in [`docs/PLAN.md`](docs/PLAN.md).
+
+## VK Ads API terminology (important!)
+
+The API uses legacy myTarget names. In the **new VK Ads UI** at `ads.vk.com`:
+
+| UI term | API term | MCP tools |
+|---|---|---|
+| **Кампания** (top-level) | `ad_plan` | `list_ad_plans`, `create_ad_plan`, ... |
+| **Группа объявлений** | `campaign` | `list_campaigns`, `create_campaign`, ... |
+| **Объявление** | `banner` | `list_banners`, `create_banner`, ... |
+
+**⚠ Gotcha:** a `campaign` without `ad_plan_id` is created successfully but becomes an **orphan** — invisible in the new UI. Always create via `create_ad_plan` with a nested `campaigns: [...]` array (the API requires this atomically) or attach via `ad_plan_id` on existing plans.
 
 ---
 

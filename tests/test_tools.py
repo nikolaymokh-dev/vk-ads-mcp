@@ -367,7 +367,77 @@ async def test_get_dictionary(mock_api):
     assert "limit=5" in str(route.calls.last.request.url)
 
 
+# --- Ad plans (v0.4: top-level UI entity) ------------------------------------
+
+
+async def test_list_ad_plans(mock_api):
+    mock_api.get("/api/v2/ad_plans.json").respond(
+        200, json={"items": [{"id": 1, "name": "P1"}], "count": 1}
+    )
+    r = await _call("list_ad_plans", limit=10)
+    assert r["items"][0]["id"] == 1
+
+
+async def test_get_ad_plan(mock_api):
+    mock_api.get("/api/v2/ad_plans/42.json").respond(200, json={"id": 42})
+    assert (await _call("get_ad_plan", ad_plan_id=42))["id"] == 42
+
+
+async def test_create_ad_plan_with_nested_campaign(mock_api):
+    route = mock_api.post("/api/v2/ad_plans.json").respond(
+        200, json={"id": 9, "campaigns": [{"id": 100}]}
+    )
+    r = await _call(
+        "create_ad_plan",
+        payload={
+            "name": "P",
+            "objective": "branding_dzen",
+            "campaigns": [{"name": "C", "package_id": 3573, "objective": "branding_dzen"}],
+        },
+    )
+    body = json.loads(route.calls.last.request.content)
+    assert body["objective"] == "branding_dzen"
+    assert len(body["campaigns"]) == 1
+    assert r["campaigns"][0]["id"] == 100
+
+
+async def test_update_ad_plan(mock_api):
+    mock_api.post("/api/v2/ad_plans/9.json").respond(200, json={"id": 9})
+    assert (await _call("update_ad_plan", ad_plan_id=9, payload={"name": "New"}))[
+        "id"
+    ] == 9
+
+
+async def test_delete_ad_plan(mock_api):
+    route = mock_api.post("/api/v2/ad_plans/9.json").respond(200, json={})
+    await _call("delete_ad_plan", ad_plan_id=9)
+    assert json.loads(route.calls.last.request.content) == {"status": "deleted"}
+
+
+# --- Token revocation ---------------------------------------------------------
+
+
+async def test_revoke_token_no_creds(monkeypatch, tmp_path):
+    """Without client_credentials, revoke must refuse gracefully."""
+    monkeypatch.delenv("VK_ADS_ACCESS_TOKEN", raising=False)
+    srv._client = None
+    srv._config = None
+    r = await _call("revoke_token")
+    assert r["error"] is True
+
+
+async def test_revoke_token_ok(mock_api, monkeypatch, tmp_path):
+    monkeypatch.setenv("VK_ADS_CLIENT_ID", "cid")
+    monkeypatch.setenv("VK_ADS_CLIENT_SECRET", "sec")
+    monkeypatch.delenv("VK_ADS_ACCESS_TOKEN", raising=False)
+    srv._client = None
+    srv._config = None
+    mock_api.post("/api/v2/oauth2/token/delete.json").respond(204)
+    r = await _call("revoke_token")
+    assert r == {"ok": True, "status": 204}
+
+
 async def test_total_tool_count():
     """Guardrail: ensure we have exactly the expected number of tools."""
     tools = [t.name for t in srv.mcp._tool_manager.list_tools()]
-    assert len(tools) == 49, f"Expected 49 tools, got {len(tools)}: {tools}"
+    assert len(tools) == 55, f"Expected 55 tools, got {len(tools)}: {tools}"
