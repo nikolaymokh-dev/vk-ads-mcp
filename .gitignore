@@ -1,14 +1,91 @@
+# --- Secrets / local env (NEVER commit) ---
 .env
-.venv/
-venv/
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+.tokens/
+
+# --- Python ---
 __pycache__/
 *.py[cod]
+*$py.class
+*.so
+.Python
+*.egg
 *.egg-info/
-.dist/
-dist/
+.eggs/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# --- Virtual envs ---
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# --- Build / dist ---
 build/
+dist/
+wheels/
+*.whl
+*.tar.gz
+.dist/
+
+# --- Test / coverage ---
 .pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+.cache/
+
+# --- Lint / type checkers ---
 .ruff_cache/
 .mypy_cache/
+.pyright/
+.pytype/
+
+# --- Jupyter / notebooks ---
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# --- Editors / IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+*.sublime-project
+*.sublime-workspace
+
+# --- OS ---
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# --- Logs / dumps ---
 *.log
+logs/
+*.pid
+*.seed
+
+# --- Local scratch / playground ---
+scratch/
+tmp/
+.tmp/
+*.bak
+*.orig
