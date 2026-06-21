@@ -86,7 +86,9 @@ def test_local_path_traversal_blocked(tmp_path, monkeypatch):
 
 def _server_with_writes(monkeypatch):
     monkeypatch.setenv("VK_ADS_ENABLE_WRITES", "true")
+    import importlib
     import vk_ads_mcp.server as srv
+    importlib.reload(srv)
     return srv
 
 

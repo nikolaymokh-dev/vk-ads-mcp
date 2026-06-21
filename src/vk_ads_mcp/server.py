@@ -8,6 +8,7 @@ MVP scope (v0.1): campaigns, ad groups, banners, statistics, dictionaries.
 from __future__ import annotations
 
 import logging
+import os as _os
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -19,6 +20,25 @@ from .security import UploadSecurityError, assert_local_path_allowed, assert_url
 log = logging.getLogger("vk-ads-mcp")
 
 mcp = FastMCP("vk-ads-mcp")
+
+
+def _writes_enabled() -> bool:
+    return (_os.getenv("VK_ADS_ENABLE_WRITES") or "").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+
+
+WRITES_ENABLED = _writes_enabled()
+
+
+def write_tool(fn):
+    """Register a mutating tool only when VK_ADS_ENABLE_WRITES is truthy.
+
+    When disabled the function stays a plain module attribute (callable in tests,
+    hidden from the MCP tool surface).
+    """
+    return mcp.tool()(fn) if WRITES_ENABLED else fn
+
 
 _config: Config | None = None
 _client: VKAdsClient | None = None
@@ -93,7 +113,7 @@ async def get_campaign(campaign_id: int, fields: str | None = None) -> dict[str,
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def create_campaign(payload: dict[str, Any]) -> dict[str, Any]:
     """Create a new campaign.
 
@@ -106,7 +126,7 @@ async def create_campaign(payload: dict[str, Any]) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def update_campaign(campaign_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     """Update a campaign (PATCH-style; send only changed fields)."""
     try:
@@ -117,7 +137,7 @@ async def update_campaign(campaign_id: int, payload: dict[str, Any]) -> dict[str
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def set_campaign_status(campaign_id: int, status: str) -> dict[str, Any]:
     """Set campaign status. Allowed: `active`, `blocked` (pause), `deleted`."""
     if status not in {"active", "blocked", "deleted"}:
@@ -164,7 +184,7 @@ async def get_ad_group(ad_group_id: int, fields: str | None = None) -> dict[str,
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def update_ad_group(ad_group_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     """Update an ad group."""
     try:
@@ -211,7 +231,7 @@ async def get_banner(banner_id: int, fields: str | None = None) -> dict[str, Any
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def update_banner(banner_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     """Update a banner (status, urls, creatives references, etc.)."""
     try:
@@ -317,15 +337,13 @@ async def search_regions(query: str, limit: int = 20) -> dict[str, Any]:
 # --- Creatives / content ------------------------------------------------------
 
 
-@mcp.tool()
+@write_tool
 async def upload_image(source_path_or_url: str) -> dict[str, Any]:
     """Upload a static image to VK Ads content storage.
 
     `source_path_or_url` is a local file path OR a public URL. Returns the
     content object (id, url, dimensions) to reference from a banner.
     """
-    import pathlib
-
     import httpx
 
     try:
@@ -382,7 +400,7 @@ async def list_content(
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def create_banner(payload: dict[str, Any]) -> dict[str, Any]:
     """Create a new banner (ad).
 
@@ -395,7 +413,7 @@ async def create_banner(payload: dict[str, Any]) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def moderate_banner(banner_id: int) -> dict[str, Any]:
     """Submit a banner for moderation."""
     try:
@@ -406,7 +424,7 @@ async def moderate_banner(banner_id: int) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def create_ad_group(payload: dict[str, Any]) -> dict[str, Any]:
     """Create a new ad group.
 
@@ -421,7 +439,7 @@ async def create_ad_group(payload: dict[str, Any]) -> dict[str, Any]:
 # --- Remarketing / audiences --------------------------------------------------
 
 
-@mcp.tool()
+@write_tool
 async def create_remarketing_group(payload: dict[str, Any]) -> dict[str, Any]:
     """Create a remarketing audience group.
 
@@ -435,7 +453,7 @@ async def create_remarketing_group(payload: dict[str, Any]) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def update_remarketing_group(
     group_id: int, payload: dict[str, Any]
 ) -> dict[str, Any]:
@@ -448,7 +466,7 @@ async def update_remarketing_group(
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def delete_remarketing_group(group_id: int) -> dict[str, Any]:
     """Delete a remarketing group (marks as deleted)."""
     try:
@@ -472,7 +490,7 @@ async def list_remarketing_pixels(
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def create_lookalike(payload: dict[str, Any]) -> dict[str, Any]:
     """Create a lookalike audience from a source segment.
 
@@ -489,11 +507,9 @@ async def create_lookalike(payload: dict[str, Any]) -> dict[str, Any]:
 # --- Content: video upload ----------------------------------------------------
 
 
-@mcp.tool()
+@write_tool
 async def upload_video(source_path_or_url: str) -> dict[str, Any]:
     """Upload a video to VK Ads content storage (file path or public URL)."""
-    import pathlib
-
     import httpx
 
     try:
@@ -533,7 +549,7 @@ async def upload_video(source_path_or_url: str) -> dict[str, Any]:
 # --- Delete operations --------------------------------------------------------
 
 
-@mcp.tool()
+@write_tool
 async def delete_campaign(campaign_id: int) -> dict[str, Any]:
     """Soft-delete a campaign (marks status=deleted)."""
     try:
@@ -544,7 +560,7 @@ async def delete_campaign(campaign_id: int) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def delete_ad_group(ad_group_id: int) -> dict[str, Any]:
     """Soft-delete an ad group."""
     try:
@@ -555,7 +571,7 @@ async def delete_ad_group(ad_group_id: int) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def delete_banner(banner_id: int) -> dict[str, Any]:
     """Soft-delete a banner."""
     try:
@@ -580,7 +596,7 @@ async def list_users_lists(limit: int = 50, offset: int = 0) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def create_users_list(payload: dict[str, Any]) -> dict[str, Any]:
     """Create a users-list audience.
 
@@ -595,7 +611,7 @@ async def create_users_list(payload: dict[str, Any]) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def upload_users_list_items(
     users_list_id: int, items: list[str]
 ) -> dict[str, Any]:
@@ -609,7 +625,7 @@ async def upload_users_list_items(
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def delete_users_list(users_list_id: int) -> dict[str, Any]:
     """Delete a users list."""
     try:
@@ -623,7 +639,7 @@ async def delete_users_list(users_list_id: int) -> dict[str, Any]:
 # --- Remarketing pixels (extended) -------------------------------------------
 
 
-@mcp.tool()
+@write_tool
 async def create_remarketing_pixel(payload: dict[str, Any]) -> dict[str, Any]:
     """Create a remarketing pixel (tracking counter)."""
     try:
@@ -634,7 +650,7 @@ async def create_remarketing_pixel(payload: dict[str, Any]) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def delete_remarketing_pixel(pixel_id: int) -> dict[str, Any]:
     """Delete a remarketing pixel."""
     try:
@@ -670,7 +686,7 @@ async def list_feeds(limit: int = 50, offset: int = 0) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def create_feed(payload: dict[str, Any]) -> dict[str, Any]:
     """Create a product feed. `payload`: name, url, update_interval, business_type."""
     try:
@@ -679,7 +695,7 @@ async def create_feed(payload: dict[str, Any]) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def update_feed(feed_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     """Update a product feed."""
     try:
@@ -690,7 +706,7 @@ async def update_feed(feed_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def delete_feed(feed_id: int) -> dict[str, Any]:
     """Delete a product feed."""
     try:
@@ -713,7 +729,7 @@ async def list_agency_clients(limit: int = 50, offset: int = 0) -> dict[str, Any
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def create_agency_client(payload: dict[str, Any]) -> dict[str, Any]:
     """Create a new client under the agency."""
     try:
@@ -737,7 +753,7 @@ async def get_account_info() -> dict[str, Any]:
 # --- Async reports (long-range exports) --------------------------------------
 
 
-@mcp.tool()
+@write_tool
 async def create_async_report(payload: dict[str, Any]) -> dict[str, Any]:
     """Create an async statistics report job.
 
@@ -847,7 +863,7 @@ async def get_ad_plan(ad_plan_id: int, fields: str | None = None) -> dict[str, A
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def create_ad_plan(payload: dict[str, Any]) -> dict[str, Any]:
     """Create an ad plan. Required: `name`. Optional: `event_limit`,
     `uniq_shows_limit`, `uniq_shows_period`, `date_start`, `date_end`.
@@ -860,7 +876,7 @@ async def create_ad_plan(payload: dict[str, Any]) -> dict[str, Any]:
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def update_ad_plan(
     ad_plan_id: int, payload: dict[str, Any]
 ) -> dict[str, Any]:
@@ -873,7 +889,7 @@ async def update_ad_plan(
         return _wrap_error(e)
 
 
-@mcp.tool()
+@write_tool
 async def delete_ad_plan(ad_plan_id: int) -> dict[str, Any]:
     """Soft-delete an ad plan."""
     try:
@@ -887,7 +903,7 @@ async def delete_ad_plan(ad_plan_id: int) -> dict[str, Any]:
 # --- OAuth token management (diagnostics) ------------------------------------
 
 
-@mcp.tool()
+@write_tool
 async def revoke_token() -> dict[str, Any]:
     """Revoke an active OAuth token for this client_id.
 

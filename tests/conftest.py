@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib
-import os
 
 import pytest
 import respx
@@ -23,6 +22,10 @@ def _env(monkeypatch, tmp_path):
     monkeypatch.delenv("VK_ADS_AGENCY_CLIENT_NAME", raising=False)
     # Prevent developer's shell/dotenv override flag from silently redirecting base_url
     monkeypatch.delenv("VK_ADS_ALLOW_BASE_URL_OVERRIDE", raising=False)
+    # Enable write tools for all in-process tests (gate is evaluated at import time;
+    # subprocess-based tests in test_write_gate.py use fresh processes with explicit env).
+    monkeypatch.setenv("VK_ADS_ENABLE_WRITES", "true")
+    importlib.reload(server_module)
     # Reset module-level client so each test builds one from current env.
     server_module._client = None
     server_module._config = None
