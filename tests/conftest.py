@@ -21,6 +21,8 @@ def _env(monkeypatch, tmp_path):
     monkeypatch.delenv("VK_ADS_CLIENT_ID", raising=False)
     monkeypatch.delenv("VK_ADS_CLIENT_SECRET", raising=False)
     monkeypatch.delenv("VK_ADS_AGENCY_CLIENT_NAME", raising=False)
+    # Prevent developer's shell/dotenv override flag from silently redirecting base_url
+    monkeypatch.delenv("VK_ADS_ALLOW_BASE_URL_OVERRIDE", raising=False)
     # Reset module-level client so each test builds one from current env.
     server_module._client = None
     server_module._config = None

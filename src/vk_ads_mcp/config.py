@@ -19,7 +19,7 @@ def _truthy(name: str) -> bool:
 def _resolve_base_url() -> str:
     """Lock base_url to VK Ads unless override is explicitly allowed (sandbox)."""
     if _truthy("VK_ADS_ALLOW_BASE_URL_OVERRIDE"):
-        return os.getenv("VK_ADS_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
+        return (os.getenv("VK_ADS_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
     return DEFAULT_BASE_URL.rstrip("/")
 
 
