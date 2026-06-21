@@ -1,4 +1,5 @@
 import ipaddress
+import socket as _socket
 
 import pytest
 
@@ -38,6 +39,27 @@ def test_url_allows_public(monkeypatch):
         security, "_resolve_ips", lambda host: [ipaddress.ip_address("93.184.216.34")]
     )
     assert_url_allowed("https://example.com/banner.png")  # no raise
+
+
+def test_url_blocks_cgnat(monkeypatch):
+    monkeypatch.setattr(
+        security, "_resolve_ips", lambda host: [ipaddress.ip_address("100.64.1.1")]
+    )
+    with pytest.raises(UploadSecurityError):
+        assert_url_allowed("http://cgnat.example/")
+
+
+def test_url_no_host():
+    with pytest.raises(UploadSecurityError, match="no host"):
+        assert_url_allowed("http:///path")
+
+
+def test_url_unresolvable_host(monkeypatch):
+    def _boom(host):
+        raise _socket.gaierror("Name or service not known")
+    monkeypatch.setattr(security, "_resolve_ips", _boom)
+    with pytest.raises(UploadSecurityError, match="cannot resolve"):
+        assert_url_allowed("http://does-not-exist.invalid/")
 
 
 def test_local_path_disabled_by_default(monkeypatch):

@@ -14,9 +14,18 @@ class UploadSecurityError(Exception):
     """Raised when an upload source is not allowed by policy."""
 
 
+_SHARED_ADDRESS_SPACE = ipaddress.ip_network("100.64.0.0/10")  # RFC 6598 (CGNAT)
+
+
 def _resolve_ips(host: str) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:
-    infos = socket.getaddrinfo(host, None)
-    return [ipaddress.ip_address(info[4][0]) for info in infos]
+    seen: set[ipaddress.IPv4Address | ipaddress.IPv6Address] = set()
+    result: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
+    for info in socket.getaddrinfo(host, None):
+        ip = ipaddress.ip_address(info[4][0])
+        if ip not in seen:
+            seen.add(ip)
+            result.append(ip)
+    return result
 
 
 def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
@@ -27,6 +36,7 @@ def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
         or ip.is_reserved
         or ip.is_multicast
         or ip.is_unspecified
+        or (ip.version == 4 and ip in _SHARED_ADDRESS_SPACE)
     )
 
 
@@ -54,7 +64,7 @@ def assert_url_allowed(url: str) -> None:
 def assert_local_path_allowed(path_str: str) -> Path:
     """Local upload is disabled unless VK_ADS_ALLOW_LOCAL_UPLOAD=<dir>;
     the resolved path must stay inside that directory."""
-    allow_dir = os.getenv("VK_ADS_ALLOW_LOCAL_UPLOAD")
+    allow_dir = (os.getenv("VK_ADS_ALLOW_LOCAL_UPLOAD") or "").strip()
     if not allow_dir:
         raise UploadSecurityError(
             "local file upload is disabled; set VK_ADS_ALLOW_LOCAL_UPLOAD=<dir> to enable"
