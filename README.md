@@ -135,6 +135,21 @@ claude mcp add vk-ads \
 
 ---
 
+## Отличия от оригинала (что добавил форк)
+
+Этот форк добавляет слой безопасности поверх [lexamarketolog/vk-ads-mcp](https://github.com/lexamarketolog/vk-ads-mcp), не меняя поведение самих инструментов:
+
+- **Read-only по умолчанию** — 31 мутирующий инструмент скрыт, пока не задан `VK_ADS_ENABLE_WRITES=true`.
+- **Защита upload от SSRF** — блок непубличных адресов (loopback/RFC1918/link-local `169.254.169.254`/CGNAT) + `follow_redirects=False`.
+- **Запрет чтения произвольных файлов** — локальный upload только из `VK_ADS_ALLOW_LOCAL_UPLOAD=<dir>` (с проверкой path-traversal).
+- **Lock `base_url`** на `ads.vk.com` (override через `VK_ADS_ALLOW_BASE_URL_OVERRIDE`).
+- **Защита от path-traversal** в пользовательских значениях, попадающих в URL-путь.
+- Воспроизводимая установка через `uvx` по тегу, запинённый `uv.lock`, CI, тесты безопасности.
+
+Полный список — в [CHANGELOG.md](CHANGELOG.md); модель угроз — в [docs/SECURITY.md](docs/SECURITY.md).
+
+---
+
 ## Лицензия
 
 MIT — форк [lexamarketolog/vk-ads-mcp](https://github.com/lexamarketolog/vk-ads-mcp), см. [NOTICE](NOTICE).
