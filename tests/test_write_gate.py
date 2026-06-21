@@ -41,3 +41,14 @@ def test_write_tools_visible_when_enabled():
     names = _registered(VK_ADS_ENABLE_WRITES="true")
     for w in ("create_campaign", "delete_campaign", "upload_image"):
         assert w in names
+
+
+def test_write_tools_hidden_when_var_absent():
+    env = {k: v for k, v in os.environ.items() if k != "VK_ADS_ENABLE_WRITES"}
+    out = subprocess.run(
+        [sys.executable, "-c", _LIST_CODE],
+        capture_output=True, text=True, env=env, check=True,
+    )
+    names = set(json.loads(out.stdout))
+    assert "create_campaign" not in names
+    assert "list_campaigns" in names

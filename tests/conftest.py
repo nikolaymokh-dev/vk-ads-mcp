@@ -25,6 +25,7 @@ def _env(monkeypatch, tmp_path):
     # Enable write tools for all in-process tests (gate is evaluated at import time;
     # subprocess-based tests in test_write_gate.py use fresh processes with explicit env).
     monkeypatch.setenv("VK_ADS_ENABLE_WRITES", "true")
+    # NOTE: setenv must precede reload — the write-gate reads env at import time.
     importlib.reload(server_module)
     # Reset module-level client so each test builds one from current env.
     server_module._client = None
@@ -43,6 +44,5 @@ def mock_api():
 
 @pytest.fixture
 def srv():
-    """Server module (reimported clean)."""
-    importlib.reload(server_module)
+    """Server module (already reloaded by the autouse _env fixture)."""
     return server_module

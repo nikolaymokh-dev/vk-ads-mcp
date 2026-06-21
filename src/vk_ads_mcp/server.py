@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os as _os
+from collections.abc import Callable
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -31,7 +32,7 @@ def _writes_enabled() -> bool:
 WRITES_ENABLED = _writes_enabled()
 
 
-def write_tool(fn):
+def write_tool(fn: Callable) -> Callable:
     """Register a mutating tool only when VK_ADS_ENABLE_WRITES is truthy.
 
     When disabled the function stays a plain module attribute (callable in tests,
