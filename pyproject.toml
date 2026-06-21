@@ -32,7 +32,7 @@ vk-ads-mcp = "vk_ads_mcp.server:main"
 [project.urls]
 Homepage = "https://github.com/nikolaymokh-dev/vk-ads-mcp"
 Repository = "https://github.com/nikolaymokh-dev/vk-ads-mcp"
-Issues = "https://github.com/lexamarketolog/vk-ads-mcp/issues"
+Issues = "https://github.com/nikolaymokh-dev/vk-ads-mcp/issues"
 
 [build-system]
 requires = ["hatchling"]
