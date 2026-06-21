@@ -14,6 +14,7 @@ from mcp.server.fastmcp import FastMCP
 
 from .client import VKAdsClient, VKAdsError
 from .config import Config, load_config
+from .security import UploadSecurityError, assert_local_path_allowed, assert_url_allowed
 
 log = logging.getLogger("vk-ads-mcp")
 
@@ -331,13 +332,16 @@ async def upload_image(source_path_or_url: str) -> dict[str, Any]:
         client = _get_client()
         token = await client._ensure_token()
         if source_path_or_url.startswith(("http://", "https://")):
-            async with httpx.AsyncClient(timeout=client._config.request_timeout) as h:
+            assert_url_allowed(source_path_or_url)
+            async with httpx.AsyncClient(
+                timeout=client._config.request_timeout, follow_redirects=False
+            ) as h:
                 r = await h.get(source_path_or_url)
                 r.raise_for_status()
                 content = r.content
                 filename = source_path_or_url.rsplit("/", 1)[-1] or "image"
         else:
-            p = pathlib.Path(source_path_or_url).expanduser()
+            p = assert_local_path_allowed(source_path_or_url)
             content = p.read_bytes()
             filename = p.name
         async with httpx.AsyncClient(
@@ -352,6 +356,8 @@ async def upload_image(source_path_or_url: str) -> dict[str, Any]:
             if r.status_code >= 400:
                 return {"error": True, "status": r.status_code, "detail": r.text}
             return r.json()
+    except UploadSecurityError as e:
+        return {"error": True, "detail": str(e)}
     except VKAdsError as e:
         return _wrap_error(e)
     except Exception as e:  # file / network errors
@@ -494,13 +500,16 @@ async def upload_video(source_path_or_url: str) -> dict[str, Any]:
         client = _get_client()
         token = await client._ensure_token()
         if source_path_or_url.startswith(("http://", "https://")):
-            async with httpx.AsyncClient(timeout=client._config.request_timeout) as h:
+            assert_url_allowed(source_path_or_url)
+            async with httpx.AsyncClient(
+                timeout=client._config.request_timeout, follow_redirects=False
+            ) as h:
                 r = await h.get(source_path_or_url)
                 r.raise_for_status()
                 content = r.content
                 filename = source_path_or_url.rsplit("/", 1)[-1] or "video.mp4"
         else:
-            p = pathlib.Path(source_path_or_url).expanduser()
+            p = assert_local_path_allowed(source_path_or_url)
             content = p.read_bytes()
             filename = p.name
         async with httpx.AsyncClient(
@@ -515,6 +524,8 @@ async def upload_video(source_path_or_url: str) -> dict[str, Any]:
             if r.status_code >= 400:
                 return {"error": True, "status": r.status_code, "detail": r.text}
             return r.json()
+    except UploadSecurityError as e:
+        return {"error": True, "detail": str(e)}
     except Exception as e:
         return {"error": True, "detail": str(e)}
 

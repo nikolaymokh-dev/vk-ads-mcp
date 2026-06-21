@@ -194,7 +194,8 @@ async def test_create_lookalike(mock_api):
     assert r["status"] == "processing"
 
 
-async def test_upload_image_local_file(mock_api, tmp_path):
+async def test_upload_image_local_file(mock_api, tmp_path, monkeypatch):
+    monkeypatch.setenv("VK_ADS_ALLOW_LOCAL_UPLOAD", str(tmp_path))
     img = tmp_path / "pic.png"
     img.write_bytes(b"fake-png-bytes")
     route = mock_api.post("/api/v2/content/static.json").respond(
@@ -211,7 +212,8 @@ async def test_upload_image_local_file(mock_api, tmp_path):
 # --- Phase 3+ tools -----------------------------------------------------------
 
 
-async def test_upload_video_local(mock_api, tmp_path):
+async def test_upload_video_local(mock_api, tmp_path, monkeypatch):
+    monkeypatch.setenv("VK_ADS_ALLOW_LOCAL_UPLOAD", str(tmp_path))
     v = tmp_path / "clip.mp4"
     v.write_bytes(b"fake-mp4")
     route = mock_api.post("/api/v2/content/video.json").respond(

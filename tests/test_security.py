@@ -79,3 +79,39 @@ def test_local_path_traversal_blocked(tmp_path, monkeypatch):
     monkeypatch.setenv("VK_ADS_ALLOW_LOCAL_UPLOAD", str(tmp_path))
     with pytest.raises(UploadSecurityError):
         assert_local_path_allowed("/etc/passwd")
+
+
+# --- Integration: guards wired into upload tools --------------------------------
+
+import asyncio
+import importlib
+
+
+def _get_server_module(monkeypatch):
+    """Return the server module. Reload is avoided to prevent FastMCP
+    duplicate-registration errors; instead we just import fresh each time,
+    relying on the env vars being set before the guard code runs."""
+    monkeypatch.setenv("VK_ADS_ENABLE_WRITES", "true")
+    import vk_ads_mcp.server as srv
+    return srv
+
+
+def test_upload_image_rejects_metadata_url(monkeypatch):
+    srv = _get_server_module(monkeypatch)
+    tool = srv.mcp._tool_manager.get_tool("upload_image")
+    out = asyncio.new_event_loop().run_until_complete(
+        tool.fn(source_path_or_url="http://169.254.169.254/latest/meta-data/")
+    )
+    assert out.get("error") is True
+    assert "non-public" in out.get("detail", "").lower()
+
+
+def test_upload_image_rejects_local_path_by_default(monkeypatch):
+    monkeypatch.delenv("VK_ADS_ALLOW_LOCAL_UPLOAD", raising=False)
+    srv = _get_server_module(monkeypatch)
+    tool = srv.mcp._tool_manager.get_tool("upload_image")
+    out = asyncio.new_event_loop().run_until_complete(
+        tool.fn(source_path_or_url="~/.ssh/id_rsa")
+    )
+    assert out.get("error") is True
+    assert "disabled" in out.get("detail", "").lower()
