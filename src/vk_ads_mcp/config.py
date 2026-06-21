@@ -12,6 +12,17 @@ load_dotenv()
 DEFAULT_BASE_URL = "https://ads.vk.com"
 
 
+def _truthy(name: str) -> bool:
+    return (os.getenv(name) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _resolve_base_url() -> str:
+    """Lock base_url to VK Ads unless override is explicitly allowed (sandbox)."""
+    if _truthy("VK_ADS_ALLOW_BASE_URL_OVERRIDE"):
+        return os.getenv("VK_ADS_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
+    return DEFAULT_BASE_URL.rstrip("/")
+
+
 @dataclass(frozen=True)
 class Config:
     base_url: str
@@ -34,7 +45,7 @@ class Config:
 
 def load_config() -> Config:
     return Config(
-        base_url=os.getenv("VK_ADS_BASE_URL", DEFAULT_BASE_URL).rstrip("/"),
+        base_url=_resolve_base_url(),
         access_token=os.getenv("VK_ADS_ACCESS_TOKEN"),
         client_id=os.getenv("VK_ADS_CLIENT_ID"),
         client_secret=os.getenv("VK_ADS_CLIENT_SECRET"),
