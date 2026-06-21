@@ -30,8 +30,8 @@ dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "respx>=0.20", "ruff>=0.5"]
 vk-ads-mcp = "vk_ads_mcp.server:main"
 
 [project.urls]
-Homepage = "https://github.com/lexamarketolog/vk-ads-mcp"
-Repository = "https://github.com/lexamarketolog/vk-ads-mcp"
+Homepage = "https://github.com/nikolaymokh-dev/vk-ads-mcp"
+Repository = "https://github.com/nikolaymokh-dev/vk-ads-mcp"
 Issues = "https://github.com/lexamarketolog/vk-ads-mcp/issues"
 
 [build-system]

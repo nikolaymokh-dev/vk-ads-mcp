@@ -1,0 +1,7 @@
+vk-ads-mcp (this repository) is a hardened fork of:
+  lexamarketolog/vk-ads-mcp — https://github.com/lexamarketolog/vk-ads-mcp
+  Copyright (c) 2026 lexamarketolog — MIT License (see LICENSE)
+
+Modifications (c) 2026 nikolaymokh-dev, released under the same MIT License.
+Changes: read-only by default, write tools gated behind VK_ADS_ENABLE_WRITES,
+SSRF/local-file-read guards on upload tools, locked base_url. See docs/SECURITY.md.
