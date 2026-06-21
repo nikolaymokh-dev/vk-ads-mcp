@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os as _os
+import re as _re
 from collections.abc import Callable
 from typing import Any
 
@@ -55,6 +56,16 @@ def _get_client() -> VKAdsClient:
 
 def _wrap_error(e: VKAdsError) -> dict[str, Any]:
     return {"error": True, "status": e.status, "url": e.url, "detail": e.payload}
+
+
+_PATH_SEGMENT_RE = _re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def _safe_segment(value: str, field: str) -> str:
+    """Reject path-traversal / separators in values interpolated into URL paths."""
+    if not isinstance(value, str) or not _PATH_SEGMENT_RE.match(value):
+        raise VKAdsError(400, f"invalid {field}: {value!r}", "")
+    return value
 
 
 # --- Auth / diagnostics -------------------------------------------------------
@@ -265,7 +276,7 @@ async def get_statistics_day(
     """
     try:
         return await _get_client().get(
-            f"/api/v2/statistics/{entity}/day.json",
+            f"/api/v2/statistics/{_safe_segment(entity, 'entity')}/day.json",
             id=ids,
             date_from=date_from,
             date_to=date_to,
@@ -289,7 +300,7 @@ async def get_statistics_summary(
     """
     try:
         return await _get_client().get(
-            f"/api/v2/statistics/{entity}/summary.json",
+            f"/api/v2/statistics/{_safe_segment(entity, 'entity')}/summary.json",
             id=ids,
             date_from=date_from,
             date_to=date_to,
@@ -366,6 +377,7 @@ async def upload_image(source_path_or_url: str) -> dict[str, Any]:
         async with httpx.AsyncClient(
             base_url=client._config.base_url,
             timeout=client._config.request_timeout,
+            follow_redirects=False,
         ) as h:
             r = await h.post(
                 "/api/v2/content/static.json",
@@ -532,6 +544,7 @@ async def upload_video(source_path_or_url: str) -> dict[str, Any]:
         async with httpx.AsyncClient(
             base_url=client._config.base_url,
             timeout=client._config.request_timeout,
+            follow_redirects=False,
         ) as h:
             r = await h.post(
                 "/api/v2/content/video.json",
@@ -543,6 +556,8 @@ async def upload_video(source_path_or_url: str) -> dict[str, Any]:
             return r.json()
     except UploadSecurityError as e:
         return {"error": True, "detail": str(e)}
+    except VKAdsError as e:
+        return _wrap_error(e)
     except Exception as e:
         return {"error": True, "detail": str(e)}
 
@@ -800,7 +815,7 @@ async def get_statistics_breakdown(
     """
     try:
         return await _get_client().get(
-            f"/api/v2/statistics/{entity}/{group_by}.json",
+            f"/api/v2/statistics/{_safe_segment(entity, 'entity')}/{_safe_segment(group_by, 'group_by')}.json",
             id=ids,
             date_from=date_from,
             date_to=date_to,
@@ -826,7 +841,7 @@ async def get_dictionary(
       - `name="sectors"` → `/api/v2/sectors.json`
     """
     try:
-        return await _get_client().get(f"/api/v2/{name}.json", **(params or {}))
+        return await _get_client().get(f"/api/v2/{_safe_segment(name, 'name')}.json", **(params or {}))
     except VKAdsError as e:
         return _wrap_error(e)
 

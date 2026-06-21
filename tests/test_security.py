@@ -84,6 +84,8 @@ def test_local_path_traversal_blocked(tmp_path, monkeypatch):
 # --- Integration: guards wired into upload tools --------------------------------
 
 
+# Write/upload tools are registered because the autouse _env fixture in
+# conftest.py sets VK_ADS_ENABLE_WRITES=true and reloads the server module.
 def _server_with_writes(monkeypatch):
     import vk_ads_mcp.server as srv
     return srv
