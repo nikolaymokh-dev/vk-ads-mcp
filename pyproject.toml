@@ -1,6 +1,6 @@
 [project]
 name = "vk-ads-mcp"
-version = "0.1.0"
+version = "0.1.1"
 description = "MCP server for VK Ads (ads.vk.com / myTarget) API — manage campaigns, ad groups, banners, and fetch statistics via Claude and other MCP clients."
 readme = "README.md"
 license = { text = "MIT" }
@@ -17,7 +17,9 @@ classifiers = [
     "Topic :: Office/Business",
 ]
 dependencies = [
-    "mcp[cli]>=1.2.0",
+    # Верхняя граница обязательна: mcp 2.0 переименовал mcp.server.fastmcp
+    # -> mcp.server.mcpserver, сервер падает на импорте в server.py.
+    "mcp[cli]>=1.2.0,<2",
     "httpx>=0.27.0",
     "pydantic>=2.6.0",
     "python-dotenv>=1.0.0",

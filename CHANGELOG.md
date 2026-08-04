@@ -4,6 +4,16 @@
 [lexamarketolog/vk-ads-mcp](https://github.com/lexamarketolog/vk-ads-mcp).
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/).
 
+## [0.1.1] — 2026-08-04
+
+### Исправлено
+
+- **Пин `mcp[cli]<2`.** Вышедший MCP Python SDK 2.0 переименовал
+  `mcp.server.fastmcp` → `mcp.server.mcpserver`, из-за чего любая свежая
+  установка (`uvx`, пересборка venv) роняла сервер на импорте с
+  `ModuleNotFoundError: No module named 'mcp.server.fastmcp'`. Зависимость была
+  объявлена как `>=1.2.0` без верхней границы — резолвер тянул 2.0.
+
 ## [0.1.0] — 2026-06-21 (hardened fork baseline)
 
 Базовый форк взят с upstream-коммита `6b8f0c8` (55 инструментов). Ниже — всё,
